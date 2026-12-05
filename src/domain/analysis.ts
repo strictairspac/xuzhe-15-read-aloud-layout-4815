@@ -1,7 +1,7 @@
 import type { Item, Parameters, Result } from '../core/types'
 
-const readableLength = (text: string) => [...text].filter(letter => /[\p{L}\p{N}]/u.test(letter)).length
-const clean = (value: string | number | undefined, fallback: number, min: number, max: number) => {
+export const readableLength = (text: string) => [...text].filter(letter => /[\p{L}\p{N}]/u.test(letter)).length
+export const clampNumber = (value: string | number | undefined, fallback: number, min: number, max: number) => {
   const numeric = Number(value)
   return Number.isFinite(numeric) ? Math.min(max, Math.max(min, numeric)) : fallback
 }
@@ -40,19 +40,26 @@ function linesFor(text: string, width: number): string[] {
   return lines
 }
 
+export function planParagraph(item: Item, parameters: Parameters) {
+  const width = clampNumber(parameters.width, 16, 4, 40)
+  const speed = clampNumber(parameters.speed, 132, 40, 360)
+  const breath = clampNumber(parameters.breath, 0.6, 0, 5)
+  const lines = linesFor(String(item.values.text ?? ''), width)
+  const over = lines.filter(line => readableLength(line) > width).length
+  const duration = lines.reduce((sum, line) => {
+    const punctuation = [...line].reduce((wait, letter) => wait + (stop.test(letter) ? 0.8 : pause.test(letter) ? 0.28 : 0), 0)
+    return sum + readableLength(line) * 60 / speed + punctuation
+  }, 0) + Math.max(0, lines.length - 1) * breath
+  return { lines, over, duration }
+}
+
 export function evaluate(items: Item[], parameters: Parameters): Result {
-  const width = clean(parameters.width, 16, 4, 40)
-  const speed = clean(parameters.speed, 132, 40, 360)
-  const breath = clean(parameters.breath, 0.6, 0, 5)
-  const response = clean(parameters.response, 3, 0, 30)
+  const width = clampNumber(parameters.width, 16, 4, 40)
+  const response = clampNumber(parameters.response, 3, 0, 30)
   const entries = [...items].sort((a, b) => Number(a.values.order) - Number(b.values.order)).map(item => {
-    const lines = linesFor(String(item.values.text ?? ''), width)
-    const over = lines.filter(line => readableLength(line) > width).length
-    const duration = lines.reduce((sum, line) => {
-      const punctuation = [...line].reduce((wait, letter) => wait + (stop.test(letter) ? 0.8 : pause.test(letter) ? 0.28 : 0), 0)
-      return sum + readableLength(line) * 60 / speed + punctuation
-    }, 0) + Math.max(0, lines.length - 1) * breath + (item.values.voices === '问答' && lines.length ? response : 0)
-    return {item, lines, over, duration}
+    const plan = planParagraph(item, parameters)
+    const duration = plan.duration + (item.values.voices === '问答' && plan.lines.length ? response : 0)
+    return { item, lines: plan.lines, over: plan.over, duration }
   })
   const lines = entries.reduce((sum, entry) => sum + entry.lines.length, 0)
   const exceptions = entries.reduce((sum, entry) => sum + entry.over, 0)

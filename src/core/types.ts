@@ -13,4 +13,24 @@ export type Parameters = Record<string, InputValue>
 export type Role = 'operator' | 'reviewer' | 'reader'
 export type Snapshot = { id: string; at: string; scenario: string; parameters: Parameters; inputs: string[]; result: Result }
 export type Handoff = { runId: string; at: string; note: string }
-export type State = { items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; role: Role }
+
+export type BranchOption = { id: string; from: string; label: string; to: string; response: number }
+export type PathProblem = { kind: 'timeout' | 'loop' | 'stuck'; at: string; detail: string }
+export type RehearsedChoice = { option: string; from: string; to: string; label: string; response: number }
+export type RehearsedStop = { item: string; version: string }
+export type RehearsedPath = { id: string; stops: RehearsedStop[]; choices: RehearsedChoice[]; duration: number; problem: PathProblem | null }
+export type Rehearsal = {
+  id: string; at: string; scenario: string; parameters: Parameters
+  start: string; ending: string; graphStamp: string; truncated: boolean; paths: RehearsedPath[]
+}
+export type PublishedStop = { item: string; name: string; lines: string[]; duration: number }
+export type PublishedPath = { id: string; stops: PublishedStop[]; choices: RehearsedChoice[]; duration: number }
+export type PublishedRehearsal = {
+  id: string; at: string; note: string; scenario: string; parameters: Parameters
+  start: string; ending: string; paths: PublishedPath[]
+}
+
+export type State = {
+  items: Item[]; runs: Snapshot[]; handoffs: Handoff[]; role: Role
+  options: BranchOption[]; rehearsal: Rehearsal | null; published: PublishedRehearsal | null
+}
